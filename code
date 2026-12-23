@@ -1,0 +1,551 @@
+#include <iostream>
+#include <fstream>
+#include <ctime>
+using namespace std;
+
+int seatLimit = 10;
+const int MAX_DATA = 100000;
+
+struct Passenger {
+    long long pnr;
+    char name[20];
+    int age;
+    char status;
+    int order;
+};
+
+void copyText(char to[], const char from[]) {
+    int i = 0;
+    while (from[i] != '\0' && i < 19) { to[i] = from[i]; i++; }
+    to[i] = '\0';
+}
+
+void showPassenger(Passenger p) {
+    cout << p.pnr << "\t" << p.name << "\t" << p.age << "\t";
+    if (p.status == 'C') cout << "Confirmed\n";
+    else                 cout << "Waiting\n";
+}
+
+Passenger* arr = NULL;
+int arrCount = 0, arrCap = 0;
+
+void arrAdd(Passenger p) {
+    if (arrCount == arrCap) {
+        int newCap = (arrCap == 0) ? 4 : arrCap * 2;
+        Passenger* bigger = new Passenger[newCap];
+        for (int i = 0; i < arrCount; i++) bigger[i] = arr[i];
+        delete[] arr;
+        arr = bigger;
+        arrCap = newCap;
+    }
+    arr[arrCount] = p;
+    arrCount++;
+}
+
+Passenger* arrSearch(long long pnr) {
+    for (int i = 0; i < arrCount; i++)
+        if (arr[i].pnr == pnr) return &arr[i];
+    return NULL;
+}
+
+bool arrRemove(long long pnr, Passenger* removed) {
+    for (int i = 0; i < arrCount; i++) {
+        if (arr[i].pnr == pnr) {
+            *removed = arr[i];
+            arr[i] = arr[arrCount - 1];
+            arrCount--;
+            return true;
+        }
+    }
+    return false;
+}
+
+Passenger* arrFirstWaiting() {
+    Passenger* best = NULL;
+    for (int i = 0; i < arrCount; i++)
+        if (arr[i].status == 'W' && (best == NULL || arr[i].order < best->order))
+            best = &arr[i];
+    return best;
+}
+
+void arrShow() { for (int i = 0; i < arrCount; i++) showPassenger(arr[i]); }
+
+void arrClear() { delete[] arr; arr = NULL; arrCount = 0; arrCap = 0; }
+
+struct ListNode {
+    Passenger data;
+    ListNode* next;
+};
+ListNode* head = NULL;
+ListNode* tail = NULL;
+int listCount = 0;
+
+void listAdd(Passenger p) {
+    ListNode* node = new ListNode;
+    node->data = p;
+    node->next = NULL;
+    if (head == NULL) head = node;
+    else tail->next = node;
+    tail = node;
+    listCount++;
+}
+
+Passenger* listSearch(long long pnr) {
+    for (ListNode* cur = head; cur != NULL; cur = cur->next)
+        if (cur->data.pnr == pnr) return &cur->data;
+    return NULL;
+}
+
+bool listRemove(long long pnr, Passenger* removed) {
+    ListNode* prev = NULL;
+    ListNode* cur = head;
+    while (cur != NULL && cur->data.pnr != pnr) { prev = cur; cur = cur->next; }
+    if (cur == NULL) return false;
+    *removed = cur->data;
+    if (prev == NULL) head = cur->next;
+    else prev->next = cur->next;
+    if (cur == tail) tail = prev;
+    delete cur;
+    listCount--;
+    return true;
+}
+
+Passenger* listFirstWaiting() {
+    Passenger* best = NULL;
+    for (ListNode* cur = head; cur != NULL; cur = cur->next)
+        if (cur->data.status == 'W' && (best == NULL || cur->data.order < best->order))
+            best = &cur->data;
+    return best;
+}
+
+void listShow() { for (ListNode* cur = head; cur != NULL; cur = cur->next) showPassenger(cur->data); }
+
+void listClear() {
+    while (head != NULL) { ListNode* next = head->next; delete head; head = next; }
+    tail = NULL;
+    listCount = 0;
+}
+
+struct TreeNode {
+    Passenger data;
+    TreeNode* left;
+    TreeNode* right;
+};
+TreeNode* root = NULL;
+int treeCount = 0;
+
+TreeNode* treeAdd(TreeNode* node, Passenger p) {
+    if (node == NULL) {
+        TreeNode* fresh = new TreeNode;
+        fresh->data = p;
+        fresh->left = NULL;
+        fresh->right = NULL;
+        return fresh;
+    }
+    if (p.pnr < node->data.pnr) node->left = treeAdd(node->left, p);
+    else                        node->right = treeAdd(node->right, p);
+    return node;
+}
+
+Passenger* treeSearch(TreeNode* node, long long pnr) {
+    if (node == NULL) return NULL;
+    if (pnr == node->data.pnr) return &node->data;
+    if (pnr < node->data.pnr) return treeSearch(node->left, pnr);
+    return treeSearch(node->right, pnr);
+}
+
+TreeNode* treeDelete(TreeNode* node, long long pnr, Passenger* removed, bool* found) {
+    if (node == NULL) return NULL;
+    if (pnr < node->data.pnr) node->left = treeDelete(node->left, pnr, removed, found);
+    else if (pnr > node->data.pnr) node->right = treeDelete(node->right, pnr, removed, found);
+    else {
+        if (*found == false) { *removed = node->data; *found = true; }
+        if (node->left == NULL)  { TreeNode* r = node->right; delete node; return r; }
+        if (node->right == NULL) { TreeNode* l = node->left;  delete node; return l; }
+        TreeNode* small = node->right;
+        while (small->left != NULL) small = small->left;
+        node->data = small->data;
+        node->right = treeDelete(node->right, small->data.pnr, removed, found);
+    }
+    return node;
+}
+
+void treeFirstWaiting(TreeNode* node, Passenger** best) {
+    if (node == NULL) return;
+    treeFirstWaiting(node->left, best);
+    if (node->data.status == 'W' && (*best == NULL || node->data.order < (*best)->order))
+        *best = &node->data;
+    treeFirstWaiting(node->right, best);
+}
+
+void treeShow(TreeNode* node) {
+    if (node == NULL) return;
+    treeShow(node->left);
+    showPassenger(node->data);
+    treeShow(node->right);
+}
+
+void treeClear(TreeNode* node) {
+    if (node == NULL) return;
+    treeClear(node->left);
+    treeClear(node->right);
+    delete node;
+}
+
+int confirmed[4];
+int lastOrder[4];
+unsigned long long seed[4];
+int used[4];
+
+const char* structureName(int which) {
+    if (which == 1) return "Dynamic Array";
+    if (which == 2) return "Singly Linked List";
+    return "Binary Tree";
+}
+
+const char* shortName(int which) {
+    if (which == 1) return "Array";
+    if (which == 2) return "LinkedList";
+    return "BST";
+}
+
+void clearAll(int which) {
+    if (which == 1) arrClear();
+    else if (which == 2) listClear();
+    else { treeClear(root); root = NULL; treeCount = 0; }
+    confirmed[which] = 0;
+    lastOrder[which] = 0;
+    seed[which] = 987654321;
+    used[which] = 0;
+}
+
+void insertPassenger(int which, Passenger p) {
+    if (which == 1) arrAdd(p);
+    else if (which == 2) listAdd(p);
+    else { root = treeAdd(root, p); treeCount++; }
+}
+
+Passenger* findPassenger(int which, long long pnr) {
+    if (which == 1) return arrSearch(pnr);
+    if (which == 2) return listSearch(pnr);
+    return treeSearch(root, pnr);
+}
+
+bool removePassenger(int which, long long pnr, Passenger* removed) {
+    if (which == 1) return arrRemove(pnr, removed);
+    if (which == 2) return listRemove(pnr, removed);
+    bool found = false;
+    root = treeDelete(root, pnr, removed, &found);
+    if (found) treeCount--;
+    return found;
+}
+
+Passenger* firstWaiting(int which) {
+    if (which == 1) return arrFirstWaiting();
+    if (which == 2) return listFirstWaiting();
+    Passenger* best = NULL;
+    treeFirstWaiting(root, &best);
+    return best;
+}
+
+void showAll(int which) {
+    cout << "PNR\t\tName\tAge\tStatus\n";
+    if (which == 1) arrShow();
+    else if (which == 2) listShow();
+    else treeShow(root);
+}
+
+int countPassengers(int which) {
+    if (which == 1) return arrCount;
+    if (which == 2) return listCount;
+    return treeCount;
+}
+
+double memoryUsedMB(int which) {
+    double bytes;
+    if (which == 1) bytes = (double)arrCap * sizeof(Passenger);
+    else if (which == 2) bytes = (double)listCount * sizeof(ListNode);
+    else bytes = (double)treeCount * sizeof(TreeNode);
+    return bytes / (1024.0 * 1024.0);
+}
+
+long long newPnr(int which) {
+    seed[which] = (seed[which] * 1103515245ULL + 12345ULL) % 2147483648ULL;
+    return (long long)seed[which];
+}
+
+Passenger addRecord(int which, long long pnr, const char name[], int age) {
+    Passenger p;
+    p.pnr = pnr;
+    copyText(p.name, name);
+    p.age = age;
+    lastOrder[which]++;
+    p.order = lastOrder[which];
+    if (confirmed[which] < seatLimit) {
+        p.status = 'C';
+        confirmed[which]++;
+    } else {
+        p.status = 'W';
+    }
+    insertPassenger(which, p);
+    return p;
+}
+
+Passenger bookTicket(int which, const char name[], int age) {
+    return addRecord(which, newPnr(which), name, age);
+}
+
+bool cancelTicket(int which, long long pnr, Passenger* promoted, bool* wasPromoted) {
+    *wasPromoted = false;
+    Passenger removed;
+    if (!removePassenger(which, pnr, &removed)) return false;
+    if (removed.status == 'C') {
+        Passenger* w = firstWaiting(which);
+        if (w != NULL) {
+            w->status = 'C';
+            *promoted = *w;
+            *wasPromoted = true;
+        } else {
+            confirmed[which]--;
+        }
+    }
+    return true;
+}
+
+Passenger data[MAX_DATA];
+int dataCount = 0;
+
+void generateDataset(int n) {
+    const char* names[10] = {"Ali", "Sara", "Ahmed", "Fatima", "Usman", "Ayesha", "Bilal", "Hina", "Hamza", "Zara"};
+    unsigned long long s = 2026;
+    for (int i = 0; i < n; i++) {
+        s = (s * 1103515245ULL + 12345ULL) % 2147483648ULL;
+        data[i].pnr = (long long)s;
+        copyText(data[i].name, names[(s >> 8) % 10]);
+        data[i].age = 1 + (int)((s >> 12) % 90);
+        data[i].status = 'W';
+        data[i].order = 0;
+    }
+    dataCount = n;
+}
+
+bool saveDatasetFile() {
+    ofstream out("passengers.csv");
+    if (!out) return false;
+    out << "pnr,name,age\n";
+    for (int i = 0; i < dataCount; i++)
+        out << data[i].pnr << "," << data[i].name << "," << data[i].age << "\n";
+    return true;
+}
+
+bool loadDatasetFile() {
+    ifstream in("passengers.csv");
+    if (!in) return false;
+    in.ignore(1000, '\n');
+    int n = 0;
+    while (n < MAX_DATA) {
+        long long pnr;
+        int age;
+        char name[20];
+        if (!(in >> pnr)) break;
+        in.ignore();
+        in.getline(name, 20, ',');
+        in >> age;
+        data[n].pnr = pnr;
+        copyText(data[n].name, name);
+        data[n].age = age;
+        data[n].status = 'W';
+        data[n].order = 0;
+        n++;
+    }
+    dataCount = n;
+    return n > 0;
+}
+
+long long readNumber() {
+    long long x;
+    while (!(cin >> x)) {
+        if (cin.eof()) return 0;
+        cin.clear();
+        cin.ignore(1000, '\n');
+        cout << "Please enter a number: ";
+    }
+    return x;
+}
+
+double msSince(clock_t start) {
+    return (double)(clock() - start) * 1000.0 / CLOCKS_PER_SEC;
+}
+
+void structureMenu(int which) {
+    int choice = -1;
+    while (choice != 0) {
+        cout << "\n----- " << structureName(which) << " (" << countPassengers(which) << " passengers) -----\n";
+        cout << "1. Book ticket\n2. Cancel ticket\n3. Search by PNR\n4. Show all passengers\n";
+        cout << "5. Insert records from the dataset\n0. Back\n";
+        cout << "Enter choice: ";
+        choice = readNumber();
+
+        if (choice == 1) {
+            char name[20];
+            int age;
+            cout << "Name (one word): ";
+            cin.width(20);
+            cin >> name;
+            cin.ignore(1000, '\n');
+            cout << "Age: ";
+            age = readNumber();
+            Passenger p = bookTicket(which, name, age);
+            cout << "Ticket booked.  PNR: " << p.pnr << "  Status: ";
+            if (p.status == 'C') cout << "Confirmed\n"; else cout << "Waiting list\n";
+        }
+        else if (choice == 2) {
+            long long pnr;
+            Passenger promoted;
+            bool wasPromoted;
+            cout << "Enter PNR to cancel: ";
+            pnr = readNumber();
+            if (cancelTicket(which, pnr, &promoted, &wasPromoted)) {
+                cout << "Ticket cancelled.\n";
+                if (wasPromoted)
+                    cout << "Waiting passenger " << promoted.name << " (PNR " << promoted.pnr << ") is now confirmed.\n";
+            } else cout << "PNR not found.\n";
+        }
+        else if (choice == 3) {
+            long long pnr;
+            cout << "Enter PNR to search: ";
+            pnr = readNumber();
+            clock_t start = clock();
+            Passenger* p = findPassenger(which, pnr);
+            double ms = msSince(start);
+            if (p != NULL) { cout << "PNR\t\tName\tAge\tStatus\n"; showPassenger(*p); }
+            else cout << "PNR not found.\n";
+            cout << "(search time: " << ms << " ms)\n";
+        }
+        else if (choice == 4) {
+            if (countPassengers(which) == 0) cout << "No passengers yet.\n";
+            else showAll(which);
+        }
+        else if (choice == 5) {
+            int k;
+            cout << "How many dataset records to insert (1 - " << MAX_DATA << "): ";
+            k = readNumber();
+            if (dataCount == 0) generateDataset(MAX_DATA);
+            int first = used[which];
+            if (k > dataCount - first) k = dataCount - first;
+            if (k < 0) k = 0;
+            clock_t start = clock();
+            for (int i = first; i < first + k; i++)
+                addRecord(which, data[i].pnr, data[i].name, data[i].age);
+            used[which] += k;
+            cout << "Inserted " << k << " records in " << msSince(start) << " ms.  Now stored: "
+                 << countPassengers(which) << "  Memory: " << memoryUsedMB(which) << " MB\n";
+        }
+    }
+}
+
+volatile long long sink = 0;
+unsigned long long rseed = 777;
+unsigned int nextRand() {
+    rseed = (rseed * 1103515245ULL + 12345ULL) % 2147483648ULL;
+    return (unsigned int)(rseed >> 8);
+}
+
+void runBenchmark() {
+    const int SEARCH_OPS = 10000;
+    const int MIXED_OPS = 10000;
+    int sizes[4] = {10000, 25000, 50000, 100000};
+
+    if (dataCount < MAX_DATA) generateDataset(MAX_DATA);
+    ofstream csv("benchmark_results.csv");
+    csv.setf(ios::fixed);
+    csv.precision(3);
+    csv << "N,Structure,Build_ms,Search_ms,Mixed_ms,Memory_MB\n";
+    cout.setf(ios::fixed);
+    cout.precision(3);
+
+    cout << "\nBuild = insert N records | Search = " << SEARCH_OPS << " PNR searches | Mixed = " << MIXED_OPS
+         << " ops (50% search, 25% book, 25% cancel)\n";
+    cout << "Half of the N passengers are confirmed, the other half on the waiting list.\n\n";
+    cout << "N\tStructure\t\tBuild(ms)\tSearch(ms)\tMixed(ms)\tMemory(MB)\n";
+
+    for (int s = 0; s < 4; s++) {
+        int n = sizes[s];
+        for (int which = 1; which <= 3; which++) {
+            clearAll(which);
+            seatLimit = n / 2;
+            rseed = 777;
+
+            clock_t start = clock();
+            for (int i = 0; i < n; i++) addRecord(which, data[i].pnr, data[i].name, data[i].age);
+            double build = msSince(start);
+            double memory = memoryUsedMB(which);
+
+            start = clock();
+            for (int i = 0; i < SEARCH_OPS; i++) {
+                Passenger* p = findPassenger(which, data[nextRand() % n].pnr);
+                if (p != NULL) sink = sink + 1;
+            }
+            double search = msSince(start);
+
+            Passenger promoted;
+            bool wasPromoted;
+            start = clock();
+            for (int i = 0; i < MIXED_OPS; i++) {
+                int r = nextRand() % 100;
+                if (r < 50) {
+                    if (findPassenger(which, data[nextRand() % n].pnr) != NULL) sink = sink + 1;
+                } else if (r < 75) {
+                    bookTicket(which, "New", 30);
+                } else {
+                    if (cancelTicket(which, data[nextRand() % n].pnr, &promoted, &wasPromoted)) sink = sink + 1;
+                }
+            }
+            double mixed = msSince(start);
+
+            cout << n << "\t" << structureName(which) << "\t";
+            if (which != 2) cout << "\t";
+            cout << build << "\t\t" << search << "\t\t" << mixed << "\t\t" << memory << "\n";
+            csv << n << "," << shortName(which) << "," << build << "," << search << "," << mixed << "," << memory << "\n";
+            clearAll(which);
+        }
+    }
+    seatLimit = 10;
+    cout.unsetf(ios::fixed);
+    cout << "\nResults saved to benchmark_results.csv\n";
+}
+
+int main() {
+    for (int which = 1; which <= 3; which++) clearAll(which);
+
+    int choice = -1;
+    while (choice != 0) {
+        cout << "\n===== Railway Reservation & PNR Search =====\n";
+        cout << "1. Use Array\n";
+        cout << "2. Use Linked List\n";
+        cout << "3. Use Binary Tree\n";
+        cout << "4. Generate dataset file (passengers.csv, 100,000 records)\n";
+        cout << "5. Load dataset file (passengers.csv)\n";
+        cout << "6. Run full benchmark (time + space, saves CSV)\n";
+        cout << "0. Exit\n";
+        cout << "Enter choice: ";
+        choice = readNumber();
+
+        if (choice >= 1 && choice <= 3) structureMenu(choice);
+        else if (choice == 4) {
+            generateDataset(MAX_DATA);
+            if (saveDatasetFile()) cout << "Saved " << dataCount << " records to passengers.csv\n";
+            else cout << "Could not write the file.\n";
+        }
+        else if (choice == 5) {
+            if (loadDatasetFile()) {
+                for (int i = 1; i <= 3; i++) used[i] = 0;
+                cout << "Loaded " << dataCount << " records from passengers.csv\n";
+            }
+            else cout << "passengers.csv not found. Use option 4 first.\n";
+        }
+        else if (choice == 6) runBenchmark();
+    }
+    cout << "Goodbye.\n";
+    return 0;
+}
