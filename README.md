@@ -27,3 +27,9 @@ On Windows, run `railway.exe` instead.
 
 Measured on a Linux virtual machine (g++ 13.3, -O2) with a test
 harness. Timings vary by computer.
+<img width="855" height="467" alt="image" src="https://github.com/user-attachments/assets/61425451-660f-4683-b79b-38e211bad7ca" />
+<img width="848" height="470" alt="image" src="https://github.com/user-attachments/assets/b207d639-0e95-4c64-8570-10e9960224f4" />
+<img width="848" height="472" alt="image" src="https://github.com/user-attachments/assets/a3499b1a-2326-4a82-9fbf-c310e1fb733c" />
+
+
+
